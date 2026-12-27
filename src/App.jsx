@@ -12,6 +12,19 @@ import SettingsModal from './components/SettingsModal';
 import ShortlistDrawer from './components/ShortlistDrawer';
 import SummaryStats from './components/SummaryStats';
 import { downloadJson, downloadPlacesCsv } from './utils/format';
+import {
+  IS_STATIC_HOST,
+  addStaticReview,
+  deleteStaticSearch,
+  getStaticConfig,
+  getStaticSearchById,
+  listStaticBookmarks,
+  listStaticHistory,
+  removeStaticBookmark,
+  reverseGeocodeBrowser,
+  runStaticCrawl,
+  saveStaticBookmark,
+} from './utils/staticMode';
 
 const DEFAULT_FILTERS = {
   category: 'all',
@@ -62,6 +75,12 @@ export default function App() {
   }, []);
 
   const refreshMeta = useCallback(async () => {
+    if (IS_STATIC_HOST) {
+      setConfig(getStaticConfig());
+      setHistory(listStaticHistory());
+      setBookmarks(listStaticBookmarks());
+      return;
+    }
     try {
       const [cfgRes, histRes, bmRes] = await Promise.all([
         fetch('/api/config'),
@@ -112,6 +131,34 @@ export default function App() {
       setShowHistory(false);
       setVisibleLimit(36);
       setSelectedUid(null);
+
+      if (IS_STATIC_HOST) {
+        runStaticCrawl(
+          trimmed,
+          { radiusM: 3000, forceRefresh },
+          (payload) => {
+            if (payload.stage) setCrawlStage(payload.stage);
+            if (typeof payload.percent === 'number') setCrawlPercent(payload.percent);
+            setCrawlLogs((prev) => [...prev.slice(-80), payload]);
+          }
+        )
+          .then((payload) => {
+            setActiveSearch(payload.search);
+            setPlaces(payload.places || []);
+            setCached(Boolean(payload.cached));
+            setCrawlStage('complete');
+            setCrawlPercent(100);
+            setFilters(DEFAULT_FILTERS);
+            refreshMeta();
+          })
+          .catch((err) => {
+            setCrawlError(err.message || 'Live OpenStreetMap search failed.');
+          })
+          .finally(() => {
+            setIsCrawling(false);
+          });
+        return;
+      }
 
       const url = `/api/crawl/stream?q=${encodeURIComponent(trimmed)}&radius=3000&refresh=${forceRefresh ? '1' : '0'}`;
       const es = new EventSource(url);
@@ -174,9 +221,14 @@ export default function App() {
   const openCachedSearch = useCallback(
     async (searchId) => {
       try {
-        const res = await fetch(`/api/results/${searchId}`);
-        if (!res.ok) throw new Error('Search not found.');
-        const data = await res.json();
+        const data = IS_STATIC_HOST
+          ? getStaticSearchById(searchId)
+          : await (async () => {
+              const res = await fetch(`/api/results/${searchId}`);
+              if (!res.ok) throw new Error('Search not found.');
+              return res.json();
+            })();
+        if (!data) throw new Error('Search not found.');
         setActiveSearch(data.search);
         setPlaces(data.places || []);
         setQuery(data.search.query);
@@ -204,8 +256,12 @@ export default function App() {
   const deleteCachedSearch = useCallback(
     async (searchId) => {
       try {
-        const res = await fetch(`/api/history/${searchId}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error('Failed to delete search');
+        if (IS_STATIC_HOST) {
+          deleteStaticSearch(searchId);
+        } else {
+          const res = await fetch(`/api/history/${searchId}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error('Failed to delete search');
+        }
         setHistory((prev) => prev.filter((s) => s.id !== searchId));
         if (activeSearch?.id === searchId) {
           setActiveSearch(null);
@@ -231,15 +287,21 @@ export default function App() {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         try {
-          const res = await fetch(`/api/reverse?lat=${lat}&lon=${lon}`);
-          if (res.ok) {
-            const loc = await res.json();
+          if (IS_STATIC_HOST) {
+            const loc = await reverseGeocodeBrowser(lat, lon);
             setQuery(loc.shortName || `${lat.toFixed(5)}, ${lon.toFixed(5)}`);
             startCrawl(`${lat.toFixed(5)}, ${lon.toFixed(5)}`, false);
           } else {
-            const coordStr = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-            setQuery(coordStr);
-            startCrawl(coordStr, false);
+            const res = await fetch(`/api/reverse?lat=${lat}&lon=${lon}`);
+            if (res.ok) {
+              const loc = await res.json();
+              setQuery(loc.shortName || `${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+              startCrawl(`${lat.toFixed(5)}, ${lon.toFixed(5)}`, false);
+            } else {
+              const coordStr = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+              setQuery(coordStr);
+              startCrawl(coordStr, false);
+            }
           }
         } catch {
           const coordStr = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -262,6 +324,11 @@ export default function App() {
       const exists = bookmarkSet.has(place.uid);
       if (exists) {
         setBookmarks((prev) => prev.filter((b) => b.uid !== place.uid));
+        if (IS_STATIC_HOST) {
+          removeStaticBookmark(place.uid);
+          notify(`Removed "${place.name}" from saved shortlist.`);
+          return;
+        }
         try {
           const res = await fetch(`/api/bookmarks/${encodeURIComponent(place.uid)}`, {
             method: 'DELETE',
@@ -274,6 +341,11 @@ export default function App() {
         }
       } else {
         setBookmarks((prev) => [place, ...prev]);
+        if (IS_STATIC_HOST) {
+          saveStaticBookmark(place);
+          notify(`Saved "${place.name}" to shortlist.`);
+          return;
+        }
         try {
           const res = await fetch('/api/bookmarks', {
             method: 'POST',
@@ -295,6 +367,10 @@ export default function App() {
     async (uid) => {
       const target = bookmarks.find((b) => b.uid === uid);
       setBookmarks((prev) => prev.filter((b) => b.uid !== uid));
+      if (IS_STATIC_HOST) {
+        removeStaticBookmark(uid);
+        return;
+      }
       try {
         const res = await fetch(`/api/bookmarks/${encodeURIComponent(uid)}`, { method: 'DELETE' });
         if (!res.ok) throw new Error();
@@ -308,13 +384,18 @@ export default function App() {
 
   const handleSubmitReview = useCallback(
     async (placeUid, payload) => {
-      const res = await fetch(`/api/places/${encodeURIComponent(placeUid)}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save review');
+      let data;
+      if (IS_STATIC_HOST) {
+        data = addStaticReview(placeUid, payload);
+      } else {
+        const res = await fetch(`/api/places/${encodeURIComponent(placeUid)}/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save review');
+      }
 
       const updateOne = (p) =>
         p.uid === placeUid
@@ -407,6 +488,7 @@ export default function App() {
         bookmarkCount={bookmarks.length}
         historyCount={history.length}
         googleActive={Boolean(config?.providers?.googlePlaces?.active)}
+        staticMode={IS_STATIC_HOST}
         showHistory={showHistory}
         onToggleHistory={() => setShowHistory((v) => !v)}
         onOpenShortlist={() => setShowShortlist(true)}

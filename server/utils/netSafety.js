@@ -1,5 +1,8 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { csvEscape, sanitizeHttpUrl } from '../../shared/safe.js';
+
+export { csvEscape, sanitizeHttpUrl };
 
 const PRIVATE_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.home.arpa', '.localdomain'];
 
@@ -69,40 +72,6 @@ export function isPrivateIp(rawIp) {
   }
 
   return true;
-}
-
-/**
- * Sanitizes an external URL to allow only safe http/https URLs.
- */
-export function sanitizeHttpUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  let candidate = rawUrl.trim();
-  if (!candidate || candidate.length > 1024) return null;
-  if (/[\u0000-\u001f\u007f]/.test(candidate)) return null;
-
-  // Reject dangerous schemes explicitly
-  if (/^(javascript|data|vbscript|file|ftp|blob):/i.test(candidate)) {
-    return null;
-  }
-
-  // Handle common OSM bare domains like "www.example.com" or "example.in/menu"
-  if (!/^https?:\/\//i.test(candidate)) {
-    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#:].*)?$/i.test(candidate)) {
-      candidate = `https://${candidate}`;
-    } else {
-      return null;
-    }
-  }
-
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    if (parsed.username || parsed.password) return null;
-    if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -241,17 +210,4 @@ export async function safeFetchText(
   }
 
   throw new Error('Too many redirects');
-}
-
-/**
- * Escapes a value for RFC-4180 CSV and guards against spreadsheet formula injection.
- */
-export function csvEscape(value) {
-  if (value === null || value === undefined) return '""';
-  let str = Array.isArray(value) ? value.join(' | ') : String(value);
-  str = str.replace(/\r?\n/g, ' ').trim();
-  if (/^[=+\-@\t\r]/.test(str)) {
-    str = `'${str}`;
-  }
-  return `"${str.replace(/"/g, '""')}"`;
 }

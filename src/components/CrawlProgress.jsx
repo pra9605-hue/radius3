@@ -108,17 +108,29 @@ export default function CrawlProgress({ isCrawling, stage, percent, logs, error,
           </div>
         )}
 
-        {!isCrawling && !error && stats?.crawl && (
+        {!isCrawling && !error && stats && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#54645E]">
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5" /> robots.txt &amp; SSRF-safe crawler
-            </span>
-            <span>Overpass: {stats.overpassEndpoint || 'cached'}</span>
-            <span>
-              Websites: {stats.crawl.enriched || 0} enriched / {stats.crawl.completed || 0} checked
-              {stats.crawl.blocked ? ` (${stats.crawl.blocked} protected)` : ''}
-              {stats.crawl.robotsDisallowed ? ` (${stats.crawl.robotsDisallowed} robots skip)` : ''}
-            </span>
+            {stats.staticMode ? (
+              <>
+                <span className="inline-flex items-center gap-1 font-medium text-[#086770]">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Live browser OpenStreetMap mode (GitHub Pages)
+                </span>
+                <span>Overpass: {stats.overpassEndpoint || 'cached'}</span>
+                <span>Website HTML crawling runs in full Node backend mode</span>
+              </>
+            ) : stats.crawl ? (
+              <>
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                  <ShieldCheck className="h-3.5 w-3.5" /> robots.txt &amp; SSRF-safe crawler
+                </span>
+                <span>Overpass: {stats.overpassEndpoint || 'cached'}</span>
+                <span>
+                  Websites: {stats.crawl.enriched || 0} enriched / {stats.crawl.completed || 0} checked
+                  {stats.crawl.blocked ? ` (${stats.crawl.blocked} protected)` : ''}
+                  {stats.crawl.robotsDisallowed ? ` (${stats.crawl.robotsDisallowed} robots skip)` : ''}
+                </span>
+              </>
+            ) : null}
           </div>
         )}
 

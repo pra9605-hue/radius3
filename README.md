@@ -1,6 +1,12 @@
 # Radius3 — 3 km Food, Stay & Water Explorer
 
+**Live Preview (GitHub Pages):** https://pra9605-hue.github.io/radius3/
+
 A full-stack web application that accepts a location query, runs a live **3 km radius discovery & polite web crawler**, and organizes **Food**, **Stay**, and **Water** places with contact numbers, ratings, locations, products/offerings, opening hours, and suitability tags for **Students**, **Office Workers**, and **Travellers**.
+
+> **Hosting Modes:**
+> - **GitHub Pages (Static Browser Mode):** Queries OpenStreetMap Nominatim + Overpass API (3 mirrors) directly from the browser, and stores history, shortlist bookmarks, and local notes in `localStorage`. *(Third-party website HTML crawling and optional Google Places API server keys require running the Node backend below.)*
+> - **Full-Stack Server Mode (`npm start`):** Adds the polite SSRF-safe `robots.txt` HTML/JSON-LD website crawler, SQLite persistence (`data/radius3.sqlite`), and optional server-side Google Places API (New) integration.
 
 ## Quick Start
 

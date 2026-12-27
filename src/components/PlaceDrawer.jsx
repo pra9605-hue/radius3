@@ -479,7 +479,7 @@ export default function PlaceDrawer({
               Local Community Ratings ({place.localReviewCount || 0})
             </h3>
             <p className="mt-1 text-[11px] text-[#7F8E87]">
-              Stored locally in your browser&apos;s SQLite database, separate from external web ratings.
+              Stored locally in your browser (separate from external web ratings).
             </p>
 
             <form onSubmit={handleReviewSubmit} className="mt-3 space-y-2.5 rounded-2xl border border-[#E2E6E1] bg-[#FAFBF9] p-3.5">

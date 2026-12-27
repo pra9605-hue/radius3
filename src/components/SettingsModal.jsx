@@ -68,7 +68,7 @@ export default function SettingsModal({ open, config, onClose }) {
           ))}
         </div>
 
-        {!providers.googlePlaces?.active && (
+        {!config?.staticMode && !providers.googlePlaces?.active && (
           <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-xs text-indigo-900">
             <div className="flex items-center gap-1.5 font-bold">
               <KeyRound className="h-4 w-4" />
@@ -92,13 +92,14 @@ export default function SettingsModal({ open, config, onClose }) {
               <ShieldCheck className="h-4 w-4 text-emerald-600" /> Politeness &amp; Safety
             </div>
             <p className="mt-1 leading-relaxed text-[#54645E]">
-              Respects <code className="font-mono text-[10px]">robots.txt</code>, blocks private/local
-              IPs (SSRF safe), enforces timeouts, and never bypasses CAPTCHAs.
+              {config?.staticMode
+                ? 'Hosted on GitHub Pages in zero-key static browser mode using live OpenStreetMap APIs. Full HTML crawling & Google Places run in the Node backend.'
+                : 'Respects robots.txt, blocks private/local IPs (SSRF safe), enforces timeouts, and never bypasses CAPTCHAs.'}
             </p>
           </div>
           <div className="rounded-xl border border-[#E6EBE6] bg-[#F8FAF7] p-3">
             <div className="flex items-center gap-1.5 font-bold text-[#14201C]">
-              <Database className="h-4 w-4 text-[#2B59C3]" /> Local SQLite Cache
+              <Database className="h-4 w-4 text-[#2B59C3]" /> {config?.staticMode ? 'Browser Storage Cache' : 'Local SQLite Cache'}
             </div>
             <p className="mt-1 leading-relaxed text-[#54645E]">
               {config?.stats?.searches || 0} searches · {config?.stats?.places || 0} places ·{' '}

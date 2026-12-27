@@ -4,6 +4,7 @@ export default function Header({
   bookmarkCount,
   historyCount,
   googleActive,
+  staticMode = false,
   onOpenShortlist,
   onOpenSettings,
   onToggleHistory,
@@ -51,7 +52,11 @@ export default function Header({
             <span
               className={`h-1.5 w-1.5 rounded-full ${googleActive ? 'bg-indigo-500' : 'bg-emerald-500'}`}
             />
-            {googleActive ? 'OSM + Crawler + Places' : 'Live OSM + Web Crawler'}
+            {googleActive
+              ? 'OSM + Crawler + Places'
+              : staticMode
+                ? 'Live OSM · GitHub Pages'
+                : 'Live OSM + Web Crawler'}
           </span>
 
           {historyCount > 0 && (
